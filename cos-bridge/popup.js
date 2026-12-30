@@ -19,6 +19,60 @@ const budgetEl = document.getElementById("budget");
 const modeEl = document.getElementById("mode");
 const pillEl = document.getElementById("status-pill");
 const msgEl = document.getElementById("message");
+const updateBannerEl = document.getElementById("update-banner");
+
+const UPDATE_API_URL = "https://api.github.com/repos/pratapP3453S/cos-extensions/releases/latest";
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function parseSemver(v) {
+  return String(v || "")
+    .trim()
+    .replace(/^v/i, "")
+    .split(".")
+    .map((p) => parseInt(p, 10) || 0);
+}
+
+function isNewerVersion(latest, current) {
+  const a = parseSemver(latest);
+  const b = parseSemver(current);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0;
+    const y = b[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+function renderUpdateBanner(latestTag) {
+  const current = chrome.runtime.getManifest().version;
+  if (latestTag && isNewerVersion(latestTag, current)) {
+    updateBannerEl.textContent = `Update available: ${latestTag} (current v${current}) — click to download`;
+    updateBannerEl.hidden = false;
+  } else {
+    updateBannerEl.hidden = true;
+  }
+}
+
+async function checkExtensionUpdate() {
+  try {
+    const stored = await chrome.storage.local.get({ updateCheck: null });
+    const cached = stored.updateCheck;
+    const now = Date.now();
+    if (cached && now - (cached.checkedAt || 0) < UPDATE_CHECK_INTERVAL_MS) {
+      renderUpdateBanner(cached.latestTag);
+      return;
+    }
+    const res = await fetch(UPDATE_API_URL, { headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) return;
+    const data = await res.json();
+    const latestTag = String(data.tag_name || "").trim();
+    if (!latestTag) return;
+    await chrome.storage.local.set({ updateCheck: { checkedAt: now, latestTag } });
+    renderUpdateBanner(latestTag);
+  } catch {
+    // Offline or rate-limited — stay silent.
+  }
+}
 
 let state = { ...DEFAULTS };
 
@@ -215,4 +269,5 @@ modeEl.addEventListener("change", async () => {
   syncTransportFields();
   renderProjects();
   await verifyActive();
+  checkExtensionUpdate();
 })();

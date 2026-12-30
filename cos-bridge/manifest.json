@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "ContextOS Bridge",
+  "version": "0.1.12",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvM8qZ/UrA2lXhVoBdV+KOFki2gWfYIAZvL8W1VZex92MsDLVbDLoIkAiCMYZMg7RHJs/cRnxkRatpYtv88fJvfWZsK4n3wkLK17Dl3Ammmng3RUtIR243FJH1LqgFAZcbZk5hSD7kr3Z7SMWyb5Biy+q32jCgIhZGePclNzTiDzpvAphExloR2tN1eM95vAvyBnsm6DWu1ye6PcWyMt0NRMxPQPNGzQvtJr2BDmGA2FOeJGtGDrnyzXkOwDjOLSy1IdGtXHP39CqXJCcp2oN6cX77iOz7WS1Y42S/lRSXy6g/fJXA7Pv19dLDzmda3CpyLWcJEo3WWdTAfTCmxQLuQIDAQAB",
+  "description": "Inject relevant local ContextOS (.cos) project context into ChatGPT, Gemini, and Claude Web with one click.",
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
+  "permissions": ["storage", "nativeMessaging"],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://gemini.google.com/*",
+    "https://claude.ai/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ContextOS Bridge",
+    "default_icon": {
+      "16": "icon.png",
+      "48": "icon.png",
+      "128": "icon.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icon.png"],
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://gemini.google.com/*",
+        "https://claude.ai/*"
+      ]
+    }
+  ]
+}

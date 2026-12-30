@@ -1,0 +1,37 @@
+name: Release Extension
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate manifest and JavaScript
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('cos-bridge/manifest.json','utf8'))"
+          node --check cos-bridge/background.js
+          node --check cos-bridge/content.js
+          node --check cos-bridge/popup.js
+
+      - name: Package cos-bridge.zip
+        run: |
+          cd cos-bridge
+          zip -r ../cos-bridge.zip .
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: cos-bridge.zip
+          generate_release_notes: true

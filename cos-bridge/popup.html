@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ContextOS Bridge</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:8px">
+      <img src="icon.png" alt="ContextOS" width="20" height="20" style="border-radius:5px" />
+      <h1>ContextOS Bridge</h1>
+    </div>
+    <span id="status-pill" class="pill off">off</span>
+  </header>
+
+  <section class="section">
+    <div class="section-head">
+      <span>Projects (1 active at a time)</span>
+      <button id="deactivate-btn" class="ghost" type="button">Turn Off</button>
+    </div>
+    <ul id="project-list" class="project-list"></ul>
+  </section>
+
+  <details id="add-details" class="section">
+    <summary>+ Add project</summary>
+    <label>
+      <span>Name</span>
+      <input id="proj-name" type="text" placeholder="e.g. contextos" />
+    </label>
+    <label>
+      <span>Connection Method</span>
+      <select id="transport">
+        <option value="native">Direct (Native — no server or token)</option>
+        <option value="http">HTTP Bridge (cos bridge + token)</option>
+      </select>
+    </label>
+    <div id="native-fields">
+      <label>
+        <span>Repository Folder Path</span>
+        <input id="repo-path" type="text" placeholder="C:\path\to\project or /home/user/project" />
+      </label>
+    </div>
+    <div id="http-fields" style="display:none">
+      <label>
+        <span>Local Gateway URL</span>
+        <input id="gateway-url" type="url" placeholder="http://127.0.0.1:4817" />
+      </label>
+      <label>
+        <span>Bearer Token</span>
+        <input id="token" type="password" placeholder="Paste token from 'cos bridge'" />
+      </label>
+    </div>
+    <button id="add-btn" class="primary" type="button">Add &amp; Activate</button>
+  </details>
+
+  <div class="row">
+    <label>
+      <span>Token Budget</span>
+      <input id="budget" type="number" min="500" max="32000" step="500" />
+    </label>
+    <label>
+      <span>Mode</span>
+      <select id="mode">
+        <option value="map">Map (saves tokens)</option>
+        <option value="code">Code (snippets)</option>
+      </select>
+    </label>
+  </div>
+
+  <p id="message" class="msg"></p>
+  <p class="hint">On ChatGPT / Gemini / Claude: click the <strong>.cos</strong> logo or press <strong>Alt+Shift+C</strong>.</p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

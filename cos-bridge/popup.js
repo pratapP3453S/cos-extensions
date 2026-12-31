@@ -7,10 +7,16 @@ const DEFAULTS = {
   customSites: []
 };
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+if (new URLSearchParams(location.search).get("full") === "1") {
+  document.body.classList.add("full-page");
+}
+
 const listEl = document.getElementById("project-list");
 const addDetails = document.getElementById("add-details");
 const nameEl = document.getElementById("proj-name");
-const transportEl = document.getElementById("transport");
+const localModeRow = document.getElementById("local-mode-row");
 const nativeFieldsEl = document.getElementById("native-fields");
 const httpFieldsEl = document.getElementById("http-fields");
 const githubFieldsEl = document.getElementById("github-fields");
@@ -22,7 +28,6 @@ const ghBranchEl = document.getElementById("gh-branch");
 const ghPatEl = document.getElementById("gh-pat");
 const ghDirectEl = document.getElementById("gh-direct-commit");
 const budgetEl = document.getElementById("budget");
-const modeEl = document.getElementById("mode");
 const pillEl = document.getElementById("status-pill");
 const statusLabelEl = document.getElementById("status-label");
 const verEl = document.getElementById("ext-ver");
@@ -35,13 +40,38 @@ const UPDATE_API_URL = "https://api.github.com/repos/pratapP3453S/cos-extensions
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 let state = { ...DEFAULTS };
+let selectedScope = "local"; // "local" | "github"
+let selectedLocalTransport = "native"; // "native" | "http"
+
+function svgIcon(paths) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    svg.appendChild(p);
+  }
+  return svg;
+}
+
+function parseRepoSlug(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/^https?:\/\/(www\.)?github\.com\//i, "")
+    .replace(/^git@github\.com:/i, "")
+    .replace(/\.git$/i, "")
+    .replace(/\/+$/, "");
+  const parts = cleaned.split("/").filter(Boolean);
+  return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : "";
+}
 
 function parseSemver(v) {
-  return String(v || "")
-    .trim()
-    .replace(/^v/i, "")
-    .split(".")
-    .map((p) => parseInt(p, 10) || 0);
+  return String(v || "").trim().replace(/^v/i, "").split(".").map((p) => parseInt(p, 10) || 0);
 }
 
 function isNewerVersion(latest, current) {
@@ -82,7 +112,7 @@ async function checkExtensionUpdate() {
     await chrome.storage.local.set({ updateCheck: { checkedAt: now, latestTag } });
     renderUpdateBanner(latestTag);
   } catch {
-    // Offline or rate-limited — stay silent.
+    // Offline or rate-limited.
   }
 }
 
@@ -101,11 +131,18 @@ function resolveTransport(p) {
   return "http";
 }
 
-function syncTransportFields() {
-  const t = transportEl.value;
-  nativeFieldsEl.style.display = t === "native" ? "block" : "none";
-  httpFieldsEl.style.display = t === "http" ? "block" : "none";
-  githubFieldsEl.style.display = t === "github" ? "block" : "none";
+function syncFormFields() {
+  const isRemote = selectedScope === "github";
+  localModeRow.style.display = isRemote ? "none" : "flex";
+  githubFieldsEl.style.display = isRemote ? "block" : "none";
+  nativeFieldsEl.style.display = !isRemote && selectedLocalTransport === "native" ? "block" : "none";
+  httpFieldsEl.style.display = !isRemote && selectedLocalTransport === "http" ? "block" : "none";
+}
+
+function syncModeButtons() {
+  document.querySelectorAll("#mode-switch .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === state.mode);
+  });
 }
 
 function makeId() {
@@ -120,7 +157,7 @@ async function persist(patch) {
 async function verifyActive() {
   const active = state.projects.find((p) => p.id === state.activeProjectId);
   if (!active) {
-    setStatus("off", "off", "Inactive — activate a project to inject .cos context.");
+    setStatus("off", "off", "Inactive — click Use on one project to activate.");
     return;
   }
   const transport = resolveTransport(active);
@@ -131,22 +168,12 @@ async function verifyActive() {
         ? { transport: "native", repoPath: active.repoPath || "" }
         : { transport: "http", gatewayUrl: active.gatewayUrl, token: active.token };
 
-  const health = await chrome.runtime.sendMessage({
-    type: "cos_fetch",
-    ...target,
-    path: "/health",
-    method: "GET"
-  });
+  const health = await chrome.runtime.sendMessage({ type: "cos_fetch", ...target, path: "/health", method: "GET" });
   if (!health || !health.ok) {
     setStatus("err", "offline", (health && health.error) || `Cannot reach ${active.name}.`);
     return;
   }
-  const st = await chrome.runtime.sendMessage({
-    type: "cos_fetch",
-    ...target,
-    path: "/v1/status",
-    method: "GET"
-  });
+  const st = await chrome.runtime.sendMessage({ type: "cos_fetch", ...target, path: "/v1/status", method: "GET" });
   if (!st || !st.ok) {
     setStatus("err", "error", (st && st.error) || "Could not read project status.");
     return;
@@ -154,25 +181,32 @@ async function verifyActive() {
   const d = st.data || {};
   const tag = transport === "github" ? "github" : transport === "native" ? "direct" : "http";
   if (transport === "github") {
-    const mode = active.directCommit ? "direct commit" : "PR safe";
-    setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} wiki · ${d.adrs} ADRs · ${mode}`);
+    setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} wiki · ${d.adrs} ADRs`);
     return;
   }
-  setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} files · ${d.symbols} symbols · ${d.rejected || 0} avoid`);
+  setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} files · ${d.symbols} symbols`);
 }
 
 function renderProjects() {
   listEl.textContent = "";
-  if (state.projects.length === 0) {
+  const isRemoteScope = selectedScope === "github";
+  const visible = state.projects.filter((p) => {
+    const t = resolveTransport(p);
+    return isRemoteScope ? t === "github" : t !== "github";
+  });
+
+  if (visible.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty";
-    empty.textContent = "No projects yet — click '+ Add project' below.";
+    empty.textContent = isRemoteScope
+      ? "No remote GitHub projects yet — add one below."
+      : "No local projects yet — add one below.";
     listEl.appendChild(empty);
     addDetails.open = true;
     return;
   }
 
-  for (const p of state.projects) {
+  for (const p of visible) {
     const isActive = p.id === state.activeProjectId;
     const transport = resolveTransport(p);
     const li = document.createElement("li");
@@ -187,7 +221,7 @@ function renderProjects() {
     ur.className = "proj-url";
     ur.textContent =
       transport === "github"
-        ? `GitHub · ${p.repoUrl}${p.branch ? `@${p.branch}` : ""}`
+        ? `${p.repoUrl}${p.branch ? `@${p.branch}` : ""}`
         : transport === "native"
           ? `Direct · ${p.repoPath}`
           : `HTTP · ${p.gatewayUrl}`;
@@ -197,11 +231,40 @@ function renderProjects() {
     const actions = document.createElement("div");
     actions.className = "proj-actions";
 
+    if (transport === "github") {
+      const slug = parseRepoSlug(p.repoUrl);
+      if (slug) {
+        const vscBtn = document.createElement("button");
+        vscBtn.type = "button";
+        vscBtn.className = "icon-btn";
+        vscBtn.title = `Edit ${slug} in vscode.dev`;
+        vscBtn.appendChild(svgIcon(["M16 18l6-6-6-6", "M8 6l-6 6 6 6"]));
+        vscBtn.addEventListener("click", () => {
+          chrome.tabs.create({ url: `https://vscode.dev/github/${slug}` });
+        });
+        actions.appendChild(vscBtn);
+      }
+    }
+
     const toggleBtn = document.createElement("button");
     toggleBtn.type = "button";
     toggleBtn.textContent = isActive ? "Active" : "Use";
+    toggleBtn.title = isActive ? "Click to deactivate this project" : "Activate this project (requires none active)";
     toggleBtn.addEventListener("click", async () => {
-      await persist({ activeProjectId: isActive ? "" : p.id });
+      if (isActive) {
+        await persist({ activeProjectId: "" });
+        renderProjects();
+        await verifyActive();
+        return;
+      }
+      // Strict 1-active guard: ask user to deactivate the current project first.
+      if (state.activeProjectId) {
+        const cur = state.projects.find((x) => x.id === state.activeProjectId);
+        const curName = cur ? cur.name : "the active project";
+        setStatus("err", "busy", `Deactivate "${curName}" first before activating "${p.name}".`);
+        return;
+      }
+      await persist({ activeProjectId: p.id });
       renderProjects();
       await verifyActive();
     });
@@ -255,6 +318,47 @@ function renderCustomSites() {
   }
 }
 
+// Tabs
+document.querySelectorAll(".tabs .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll(".tabs .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.dataset.panel === tab));
+  });
+});
+
+// Scope switch (Local | Remote)
+document.querySelectorAll("#scope-switch .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedScope = btn.dataset.scope;
+    document.querySelectorAll("#scope-switch .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    syncFormFields();
+    renderProjects();
+  });
+});
+
+// Local transport switch (Direct | HTTP)
+document.querySelectorAll("#local-transport-switch .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedLocalTransport = btn.dataset.transport;
+    document.querySelectorAll("#local-transport-switch .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    syncFormFields();
+  });
+});
+
+// Mode switch (Map | Code)
+document.querySelectorAll("#mode-switch .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    await persist({ mode: btn.dataset.mode === "code" ? "code" : "map" });
+    syncModeButtons();
+    setStatus("ok", state.mode, `Injection mode set to ${state.mode}.`);
+  });
+});
+
+document.getElementById("expand-btn").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?full=1") });
+});
+
 document.getElementById("add-site-btn").addEventListener("click", async () => {
   const raw = customSiteInput.value.trim();
   if (!raw) return;
@@ -264,7 +368,7 @@ document.getElementById("add-site-btn").addEventListener("click", async () => {
     if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("scheme");
     origin = u.origin;
   } catch {
-    setStatus("err", "error", "Enter a valid site URL (e.g. https://my-ai.company.com).");
+    setStatus("err", "error", "Enter a valid URL (e.g. https://my-ai.company.com).");
     return;
   }
   try {
@@ -282,23 +386,14 @@ document.getElementById("add-site-btn").addEventListener("click", async () => {
   }
   customSiteInput.value = "";
   renderCustomSites();
-  setStatus("ok", "added", `Enabled ContextOS on ${origin} (refresh open tab).`);
-});
-
-transportEl.addEventListener("change", syncTransportFields);
-
-document.getElementById("deactivate-btn").addEventListener("click", async () => {
-  await persist({ activeProjectId: "" });
-  renderProjects();
-  await verifyActive();
+  setStatus("ok", "added", `Enabled on ${origin} (refresh open tab).`);
 });
 
 document.getElementById("add-btn").addEventListener("click", async () => {
-  const transport = transportEl.value;
   const id = makeId();
   let entry;
 
-  if (transport === "github") {
+  if (selectedScope === "github") {
     const repoUrl = ghRepoUrlEl.value.trim();
     if (!repoUrl) {
       setStatus("err", "error", "Enter a GitHub repo URL (e.g. https://github.com/owner/repo).");
@@ -318,7 +413,7 @@ document.getElementById("add-btn").addEventListener("click", async () => {
     ghBranchEl.value = "";
     ghPatEl.value = "";
     ghDirectEl.checked = false;
-  } else if (transport === "native") {
+  } else if (selectedLocalTransport === "native") {
     const repoPath = repoPathEl.value.trim();
     if (!repoPath) {
       setStatus("err", "error", "Enter the full path to your project folder (containing .cos).");
@@ -339,21 +434,23 @@ document.getElementById("add-btn").addEventListener("click", async () => {
     tokenEl.value = "";
   }
 
-  await persist({ projects: [...state.projects, entry], activeProjectId: id });
+  // Only auto-activate if nothing else is currently active (respect 1-active rule).
+  const nextActive = state.activeProjectId ? state.activeProjectId : id;
+  await persist({ projects: [...state.projects, entry], activeProjectId: nextActive });
   nameEl.value = "";
   addDetails.open = false;
   renderProjects();
-  await verifyActive();
+  if (nextActive === id) {
+    await verifyActive();
+  } else {
+    setStatus("ok", "saved", `Added "${entry.name}". Deactivate the current project to switch.`);
+  }
 });
 
 budgetEl.addEventListener("change", async () => {
   const budget = Math.max(500, Math.min(32000, Number(budgetEl.value) || 4000));
   budgetEl.value = budget;
   await persist({ budget });
-});
-
-modeEl.addEventListener("change", async () => {
-  await persist({ mode: modeEl.value === "code" ? "code" : "map" });
 });
 
 (async () => {
@@ -377,10 +474,18 @@ modeEl.addEventListener("change", async () => {
     };
     await persist({ projects: [migrated], activeProjectId: migrated.id });
   }
+  // Auto-select scope tab matching currently active project.
+  const active = state.projects.find((p) => p.id === state.activeProjectId);
+  if (active && resolveTransport(active) === "github") {
+    selectedScope = "github";
+    document.querySelectorAll("#scope-switch .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.scope === "github");
+    });
+  }
   urlEl.value = DEFAULTS.gatewayUrl;
   budgetEl.value = state.budget;
-  modeEl.value = state.mode;
-  syncTransportFields();
+  syncFormFields();
+  syncModeButtons();
   renderProjects();
   renderCustomSites();
   await verifyActive();

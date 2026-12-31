@@ -14,122 +14,160 @@
         </div>
         <div class="brand-text">
           <h1>cos</h1>
-          <span class="ver" id="ext-ver">bridge</span>
+          <span class="ver" id="ext-ver">v0.2.1</span>
         </div>
       </div>
-      <span id="status-pill" class="pill off">
-        <span class="dot"></span>
-        <span id="status-label">off</span>
-      </span>
+      <div class="top-actions">
+        <span id="status-pill" class="pill off" title="Connection status">
+          <span class="dot"></span>
+          <span id="status-label">off</span>
+        </span>
+        <button id="expand-btn" class="icon-btn" type="button" title="Open full settings page" aria-label="Open full page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+        </button>
+      </div>
     </header>
 
     <a id="update-banner" class="update-banner" href="https://github.com/pratapP3453S/cos-extensions/releases/latest/download/cos-bridge.zip" target="_blank" rel="noopener noreferrer" hidden></a>
 
-    <section class="card">
-      <div class="card-head">
-        <span class="eyebrow">Projects · 1 active</span>
-        <button id="deactivate-btn" class="ghost" type="button">Turn Off</button>
-      </div>
-      <ul id="project-list" class="project-list"></ul>
-      <details id="add-details" class="disclosure">
-        <summary>
-          <span>+ Add project</span>
-          <span class="chev">›</span>
-        </summary>
-        <div class="disclosure-body">
-          <label>
-            <span>Name</span>
-            <input id="proj-name" type="text" placeholder="e.g. fablab" />
-          </label>
-          <label>
-            <span>Connection Mode</span>
-            <select id="transport">
-              <option value="native">Direct (Native — local, no server)</option>
-              <option value="http">HTTP Bridge (local cos bridge + token)</option>
-              <option value="github">Remote (GitHub repo with .cos/)</option>
-            </select>
-          </label>
-          <div id="native-fields">
-            <label>
-              <span>Repository Path</span>
-              <input id="repo-path" type="text" placeholder="C:\path\to\repo" />
-            </label>
+    <nav class="segmented tabs" role="tablist" aria-label="Sections">
+      <button type="button" class="seg-btn active" data-tab="projects" title="Manage local and remote .cos projects">Projects</button>
+      <button type="button" class="seg-btn" data-tab="sites" title="Supported built-in and custom AI sites">AI Sites</button>
+      <button type="button" class="seg-btn" data-tab="settings" title="Token budget, context mode, and shortcuts">Settings</button>
+    </nav>
+
+    <!-- TAB 1: PROJECTS -->
+    <section class="panel active" data-panel="projects">
+      <div class="card">
+        <div class="card-head">
+          <span class="eyebrow">Scope</span>
+          <div class="segmented mini" id="scope-switch" title="Only 1 project (local or remote) can be active at a time">
+            <button type="button" class="seg-btn active" data-scope="local">Local</button>
+            <button type="button" class="seg-btn" data-scope="github">Remote</button>
           </div>
-          <div id="http-fields" style="display:none">
-            <label>
-              <span>Gateway URL</span>
-              <input id="gateway-url" type="url" placeholder="http://127.0.0.1:4817" />
-            </label>
-            <label>
-              <span>Bearer Token</span>
-              <input id="token" type="password" placeholder="Paste token from 'cos bridge'" />
-            </label>
-          </div>
-          <div id="github-fields" style="display:none">
-            <label>
-              <span>GitHub Repo URL or owner/repo</span>
-              <input id="gh-repo-url" type="text" placeholder="https://github.com/owner/repo" />
-            </label>
-            <label>
-              <span>Branch (optional)</span>
-              <input id="gh-branch" type="text" placeholder="default branch (e.g. main)" />
-            </label>
-            <label>
-              <span>GitHub PAT (optional for public read)</span>
-              <input id="gh-pat" type="password" placeholder="github_pat_... (for private / PRs)" />
-            </label>
-            <label class="checkbox-row">
-              <input id="gh-direct-commit" type="checkbox" />
-              <span>Allow direct commit (default: safe PR branch)</span>
-            </label>
-          </div>
-          <button id="add-btn" class="primary" type="button">Add &amp; Activate</button>
         </div>
-      </details>
+
+        <ul id="project-list" class="project-list"></ul>
+
+        <details id="add-details" class="disclosure">
+          <summary>
+            <span>+ Add project</span>
+            <span class="chev">›</span>
+          </summary>
+          <div class="disclosure-body">
+            <label>
+              <span>Project Name</span>
+              <input id="proj-name" type="text" placeholder="e.g. fablab" />
+            </label>
+
+            <div id="local-mode-row" class="field">
+              <span class="field-label">Local Connection</span>
+              <div class="segmented mini" id="local-transport-switch">
+                <button type="button" class="seg-btn active" data-transport="native" title="Chrome launches cos.exe directly — no server or token needed">Direct (Native)</button>
+                <button type="button" class="seg-btn" data-transport="http" title="Connect to local 'cos bridge' HTTP server with Bearer token">HTTP Bridge</button>
+              </div>
+            </div>
+
+            <div id="native-fields">
+              <label>
+                <span>Repository Folder Path</span>
+                <input id="repo-path" type="text" placeholder="C:\path\to\repo (contains .cos)" />
+              </label>
+            </div>
+
+            <div id="http-fields" style="display:none">
+              <label>
+                <span>Gateway URL (loopback only)</span>
+                <input id="gateway-url" type="url" placeholder="http://127.0.0.1:4817" />
+              </label>
+              <label>
+                <span>Bearer Token</span>
+                <input id="token" type="password" placeholder="Paste token from 'cos bridge'" />
+              </label>
+            </div>
+
+            <div id="github-fields" style="display:none">
+              <label>
+                <span>GitHub Repo (owner/repo or URL)</span>
+                <input id="gh-repo-url" type="text" placeholder="https://github.com/owner/repo" />
+              </label>
+              <div class="row">
+                <label>
+                  <span>Branch</span>
+                  <input id="gh-branch" type="text" placeholder="default" />
+                </label>
+                <label>
+                  <span>GitHub PAT</span>
+                  <input id="gh-pat" type="password" placeholder="optional (public)" />
+                </label>
+              </div>
+              <label class="checkbox-row" title="Safe default opens a new PR branch instead of pushing directly">
+                <input id="gh-direct-commit" type="checkbox" />
+                <span>Allow direct commit (default: safe PR)</span>
+              </label>
+            </div>
+
+            <button id="add-btn" class="primary" type="button">Add Project</button>
+          </div>
+        </details>
+      </div>
     </section>
 
-    <section class="card">
-      <div class="card-head">
-        <span class="eyebrow">AI Sites</span>
-        <span class="tiny-badge">9 built-in</span>
-      </div>
-      <div class="chips">
-        <span class="chip">ChatGPT</span>
-        <span class="chip">Claude</span>
-        <span class="chip">Gemini</span>
-        <span class="chip">DeepSeek</span>
-        <span class="chip">Perplexity</span>
-        <span class="chip">Grok</span>
-        <span class="chip">Copilot</span>
-        <span class="chip">Qwen</span>
-        <span class="chip">Poe</span>
-      </div>
-      <ul id="custom-sites-list" class="custom-sites"></ul>
-      <div class="inline-add">
-        <input id="custom-site-input" type="url" placeholder="https://my-ai.company.com" />
-        <button id="add-site-btn" type="button" class="secondary">Add</button>
+    <!-- TAB 2: AI SITES -->
+    <section class="panel" data-panel="sites">
+      <div class="card">
+        <div class="card-head">
+          <span class="eyebrow">Built-in AI Sites</span>
+          <span class="tiny-badge">9 ready</span>
+        </div>
+        <div class="chips">
+          <span class="chip">ChatGPT</span>
+          <span class="chip">Claude</span>
+          <span class="chip">Gemini</span>
+          <span class="chip">DeepSeek</span>
+          <span class="chip">Perplexity</span>
+          <span class="chip">Grok</span>
+          <span class="chip">Copilot</span>
+          <span class="chip">Qwen</span>
+          <span class="chip">Poe</span>
+        </div>
+        <span class="field-label" style="margin-bottom:6px;display:block">Custom AI Domains</span>
+        <ul id="custom-sites-list" class="custom-sites"></ul>
+        <div class="inline-add">
+          <input id="custom-site-input" type="url" placeholder="https://my-ai.company.com" />
+          <button id="add-site-btn" type="button" class="secondary">Add</button>
+        </div>
       </div>
     </section>
 
-    <section class="card compact">
-      <div class="row">
+    <!-- TAB 3: SETTINGS -->
+    <section class="panel" data-panel="settings">
+      <div class="card">
+        <div class="card-head">
+          <span class="eyebrow">Context Engine</span>
+          <span class="tiny-badge">1 active max</span>
+        </div>
         <label>
-          <span>Token Budget</span>
+          <span>Token Budget (500 – 32000)</span>
           <input id="budget" type="number" min="500" max="32000" step="500" />
         </label>
-        <label>
-          <span>Mode</span>
-          <select id="mode">
-            <option value="map">Map (low tokens)</option>
-            <option value="code">Code (snippets)</option>
-          </select>
-        </label>
+        <div class="field">
+          <span class="field-label">Injection Mode</span>
+          <div class="segmented mini" id="mode-switch">
+            <button type="button" class="seg-btn active" data-mode="map" title="Compact briefing + file/line/signature map (saves tokens)">Map (low tokens)</button>
+            <button type="button" class="seg-btn" data-mode="code" title="Includes relevant code snippets directly">Code (snippets)</button>
+          </div>
+        </div>
+        <div class="shortcuts">
+          <div class="sc-row"><span>Inject context</span><kbd>Alt+Shift+C</kbd></div>
+          <div class="sc-row"><span>Floating dock</span><span>Hover the <strong>cos</strong> logo</span></div>
+          <div class="sc-row"><span>Edit on web</span><span>Click <strong>vscode.dev</strong> icon on Remote</span></div>
+        </div>
       </div>
     </section>
 
     <footer class="footer">
       <p id="message" class="msg"></p>
-      <p class="hint">Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> or hover the <strong>cos</strong> dock on any AI site.</p>
     </footer>
   </div>
 

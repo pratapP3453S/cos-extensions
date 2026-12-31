@@ -45,28 +45,52 @@
       right: 20px;
       bottom: 88px;
       z-index: 2147483640;
-      display: inline-flex;
+      display: flex;
+      flex-direction: column-reverse;
       align-items: center;
       gap: 4px;
       padding: 4px;
       border-radius: 999px;
       border: 1px solid rgba(34, 229, 139, 0.35);
-      background: linear-gradient(160deg, rgba(13, 25, 20, 0.94), rgba(6, 12, 10, 0.94));
+      background: linear-gradient(180deg, rgba(13, 25, 20, 0.95), rgba(6, 12, 10, 0.95));
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.09),
         0 8px 24px rgba(0, 0, 0, 0.48);
-      transition: border-color 160ms ease, box-shadow 160ms ease;
+      transition: border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;
     }
-    #cos-bridge-dock:hover {
-      border-color: rgba(34, 229, 139, 0.6);
+    #cos-bridge-dock:hover, #cos-bridge-dock:focus-within {
+      border-color: rgba(34, 229, 139, 0.62);
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.12),
-        0 10px 28px rgba(0, 0, 0, 0.55),
-        0 0 16px rgba(34, 229, 139, 0.16);
+        0 12px 30px rgba(0, 0, 0, 0.56),
+        0 0 16px rgba(34, 229, 139, 0.18);
+    }
+    #cos-bridge-dock .cos-dock-drawer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: max-height 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #cos-bridge-dock:hover .cos-dock-drawer,
+    #cos-bridge-dock:focus-within .cos-dock-drawer {
+      max-height: 180px;
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      margin-bottom: 2px;
     }
     .cos-dock-btn {
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -80,6 +104,30 @@
       color: #c8ead8;
       cursor: pointer;
       transition: background 140ms ease, color 140ms ease, transform 100ms ease, border-color 140ms ease;
+    }
+    .cos-dock-btn[data-tip]::before {
+      content: attr(data-tip);
+      position: absolute;
+      right: calc(100% + 10px);
+      top: 50%;
+      transform: translateY(-50%) translateX(4px);
+      padding: 4px 8px;
+      border-radius: 7px;
+      white-space: nowrap;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      color: #eaf6f0;
+      background: rgba(8, 16, 13, 0.96);
+      border: 1px solid rgba(34, 229, 139, 0.35);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 140ms ease, transform 140ms ease;
+    }
+    .cos-dock-btn[data-tip]:hover::before {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
     }
     .cos-dock-btn:hover:not(:disabled) {
       background: rgba(34, 229, 139, 0.14);
@@ -103,11 +151,6 @@
       width: 15px;
       height: 15px;
       display: block;
-    }
-    .cos-dock-sep {
-      width: 1px;
-      height: 18px;
-      background: rgba(255, 255, 255, 0.09);
     }
     .cos-dots {
       display: inline-flex;
@@ -361,14 +404,14 @@
     return "";
   }
 
-  // Build floating macOS dark-glass mini-dock.
+  // Build vertical macOS dark-glass mini-dock (only cos logo visible at rest).
   const dock = document.createElement("div");
   dock.id = "cos-bridge-dock";
 
   const injectBtn = document.createElement("button");
   injectBtn.className = "cos-dock-btn";
   injectBtn.type = "button";
-  injectBtn.title = "Inject ContextOS context (Alt+Shift+C)";
+  injectBtn.setAttribute("data-tip", "Inject .cos Context (Alt+Shift+C)");
   injectBtn.setAttribute("aria-label", "Inject ContextOS context");
 
   const logoImg = document.createElement("img");
@@ -383,20 +426,27 @@
     dotsWrap.appendChild(dot);
   }
 
-  const sep1 = document.createElement("span");
-  sep1.className = "cos-dock-sep";
+  const drawer = document.createElement("div");
+  drawer.className = "cos-dock-drawer";
 
   const prBtn = document.createElement("button");
   prBtn.className = "cos-dock-btn";
   prBtn.type = "button";
-  prBtn.title = "Apply latest diff to GitHub (safe PR branch)";
+  prBtn.setAttribute("data-tip", "Apply Diff to GitHub PR");
   prBtn.setAttribute("aria-label", "Apply diff to GitHub");
   prBtn.appendChild(svgIcon(["M6 3v12", "M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M18 9a9 9 0 0 1-9 9"]));
+
+  const vscodeBtn = document.createElement("button");
+  vscodeBtn.className = "cos-dock-btn";
+  vscodeBtn.type = "button";
+  vscodeBtn.setAttribute("data-tip", "Open Repo in vscode.dev");
+  vscodeBtn.setAttribute("aria-label", "Open in vscode.dev");
+  vscodeBtn.appendChild(svgIcon(["M16 18l6-6-6-6", "M8 6l-6 6 6 6"]));
 
   const clearBtn = document.createElement("button");
   clearBtn.className = "cos-dock-btn";
   clearBtn.type = "button";
-  clearBtn.title = "Clear injected .cos context from input";
+  clearBtn.setAttribute("data-tip", "Clear Injected Context");
   clearBtn.setAttribute("aria-label", "Clear injected context");
   clearBtn.appendChild(svgIcon(["M18 6L6 18", "M6 6l12 12"]));
 
@@ -412,10 +462,11 @@
   }
 
   setIdleUI();
+  drawer.appendChild(clearBtn);
+  drawer.appendChild(vscodeBtn);
+  drawer.appendChild(prBtn);
   dock.appendChild(injectBtn);
-  dock.appendChild(sep1);
-  dock.appendChild(prBtn);
-  dock.appendChild(clearBtn);
+  dock.appendChild(drawer);
 
   const toast = document.createElement("div");
   toast.id = "cos-bridge-toast";
@@ -642,6 +693,26 @@
 
   injectBtn.addEventListener("click", injectContext);
   prBtn.addEventListener("click", openApplyModal);
+  vscodeBtn.addEventListener("click", async () => {
+    const infoRes = await chrome.runtime.sendMessage({ type: "cos_active_info" });
+    const active = infoRes && infoRes.active;
+    if (!active || active.transport !== "github" || !active.repoUrl) {
+      showToast("Activate a Remote (GitHub) project to open it in vscode.dev.", true);
+      return;
+    }
+    const slug = String(active.repoUrl)
+      .trim()
+      .replace(/^https?:\/\/(www\.)?github\.com\//i, "")
+      .replace(/^git@github\.com:/i, "")
+      .replace(/\.git$/i, "")
+      .replace(/\/+$/, "");
+    const parts = slug.split("/").filter(Boolean);
+    if (parts.length < 2) {
+      showToast("Invalid GitHub repository URL on the active project.", true);
+      return;
+    }
+    window.open(`https://vscode.dev/github/${parts[0]}/${parts[1]}`, "_blank", "noopener,noreferrer");
+  });
   clearBtn.addEventListener("click", () => {
     const composer = findComposer();
     if (!composer) return;

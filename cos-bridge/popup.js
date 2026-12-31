@@ -3,7 +3,8 @@ const DEFAULTS = {
   budget: 4000,
   mode: "map",
   projects: [],
-  activeProjectId: ""
+  activeProjectId: "",
+  customSites: []
 };
 
 const listEl = document.getElementById("project-list");
@@ -12,17 +13,28 @@ const nameEl = document.getElementById("proj-name");
 const transportEl = document.getElementById("transport");
 const nativeFieldsEl = document.getElementById("native-fields");
 const httpFieldsEl = document.getElementById("http-fields");
+const githubFieldsEl = document.getElementById("github-fields");
 const repoPathEl = document.getElementById("repo-path");
 const urlEl = document.getElementById("gateway-url");
 const tokenEl = document.getElementById("token");
+const ghRepoUrlEl = document.getElementById("gh-repo-url");
+const ghBranchEl = document.getElementById("gh-branch");
+const ghPatEl = document.getElementById("gh-pat");
+const ghDirectEl = document.getElementById("gh-direct-commit");
 const budgetEl = document.getElementById("budget");
 const modeEl = document.getElementById("mode");
 const pillEl = document.getElementById("status-pill");
+const statusLabelEl = document.getElementById("status-label");
+const verEl = document.getElementById("ext-ver");
 const msgEl = document.getElementById("message");
 const updateBannerEl = document.getElementById("update-banner");
+const customSitesEl = document.getElementById("custom-sites-list");
+const customSiteInput = document.getElementById("custom-site-input");
 
 const UPDATE_API_URL = "https://api.github.com/repos/pratapP3453S/cos-extensions/releases/latest";
 const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+let state = { ...DEFAULTS };
 
 function parseSemver(v) {
   return String(v || "")
@@ -74,19 +86,26 @@ async function checkExtensionUpdate() {
   }
 }
 
-let state = { ...DEFAULTS };
-
 function setStatus(kind, label, text) {
-  pillEl.textContent = label;
+  statusLabelEl.textContent = label;
   pillEl.className = `pill ${kind}`;
   msgEl.textContent = text || "";
   msgEl.className = kind === "err" ? "msg err" : "msg";
 }
 
+function resolveTransport(p) {
+  if (!p) return "http";
+  if (p.transport) return p.transport;
+  if (p.repoUrl) return "github";
+  if (p.repoPath) return "native";
+  return "http";
+}
+
 function syncTransportFields() {
-  const isNative = transportEl.value === "native";
-  nativeFieldsEl.style.display = isNative ? "block" : "none";
-  httpFieldsEl.style.display = isNative ? "none" : "block";
+  const t = transportEl.value;
+  nativeFieldsEl.style.display = t === "native" ? "block" : "none";
+  httpFieldsEl.style.display = t === "http" ? "block" : "none";
+  githubFieldsEl.style.display = t === "github" ? "block" : "none";
 }
 
 function makeId() {
@@ -101,13 +120,16 @@ async function persist(patch) {
 async function verifyActive() {
   const active = state.projects.find((p) => p.id === state.activeProjectId);
   if (!active) {
-    setStatus("off", "off", "Inactive — activate a project to use .cos in web AI.");
+    setStatus("off", "off", "Inactive — activate a project to inject .cos context.");
     return;
   }
-  const transport = active.transport || (active.repoPath ? "native" : "http");
-  const target = transport === "native"
-    ? { transport: "native", repoPath: active.repoPath || "" }
-    : { transport: "http", gatewayUrl: active.gatewayUrl, token: active.token };
+  const transport = resolveTransport(active);
+  const target =
+    transport === "github"
+      ? { transport: "github", repoUrl: active.repoUrl || "", branch: active.branch || "", pat: active.pat || "" }
+      : transport === "native"
+        ? { transport: "native", repoPath: active.repoPath || "" }
+        : { transport: "http", gatewayUrl: active.gatewayUrl, token: active.token };
 
   const health = await chrome.runtime.sendMessage({
     type: "cos_fetch",
@@ -130,7 +152,12 @@ async function verifyActive() {
     return;
   }
   const d = st.data || {};
-  const tag = transport === "native" ? "direct" : "http";
+  const tag = transport === "github" ? "github" : transport === "native" ? "direct" : "http";
+  if (transport === "github") {
+    const mode = active.directCommit ? "direct commit" : "PR safe";
+    setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} wiki · ${d.adrs} ADRs · ${mode}`);
+    return;
+  }
   setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} files · ${d.symbols} symbols · ${d.rejected || 0} avoid`);
 }
 
@@ -139,7 +166,7 @@ function renderProjects() {
   if (state.projects.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty";
-    empty.textContent = "No projects added yet. Open '+ Add project' below.";
+    empty.textContent = "No projects yet — click '+ Add project' below.";
     listEl.appendChild(empty);
     addDetails.open = true;
     return;
@@ -147,7 +174,7 @@ function renderProjects() {
 
   for (const p of state.projects) {
     const isActive = p.id === state.activeProjectId;
-    const transport = p.transport || (p.repoPath ? "native" : "http");
+    const transport = resolveTransport(p);
     const li = document.createElement("li");
     li.className = isActive ? "proj-item active" : "proj-item";
 
@@ -158,7 +185,12 @@ function renderProjects() {
     nm.textContent = p.name;
     const ur = document.createElement("span");
     ur.className = "proj-url";
-    ur.textContent = transport === "native" ? `Direct · ${p.repoPath}` : `HTTP · ${p.gatewayUrl}`;
+    ur.textContent =
+      transport === "github"
+        ? `GitHub · ${p.repoUrl}${p.branch ? `@${p.branch}` : ""}`
+        : transport === "native"
+          ? `Direct · ${p.repoPath}`
+          : `HTTP · ${p.gatewayUrl}`;
     meta.appendChild(nm);
     meta.appendChild(ur);
 
@@ -195,6 +227,64 @@ function renderProjects() {
   }
 }
 
+function renderCustomSites() {
+  customSitesEl.textContent = "";
+  for (const origin of state.customSites) {
+    const li = document.createElement("li");
+    li.className = "custom-site-item";
+    const txt = document.createElement("span");
+    txt.textContent = origin;
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "ghost";
+    rm.textContent = "×";
+    rm.title = `Remove ${origin}`;
+    rm.addEventListener("click", async () => {
+      const next = state.customSites.filter((s) => s !== origin);
+      await persist({ customSites: next });
+      try {
+        await chrome.permissions.remove({ origins: [`${origin}/*`] });
+      } catch {
+        // ignore
+      }
+      renderCustomSites();
+    });
+    li.appendChild(txt);
+    li.appendChild(rm);
+    customSitesEl.appendChild(li);
+  }
+}
+
+document.getElementById("add-site-btn").addEventListener("click", async () => {
+  const raw = customSiteInput.value.trim();
+  if (!raw) return;
+  let origin;
+  try {
+    const u = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+    if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("scheme");
+    origin = u.origin;
+  } catch {
+    setStatus("err", "error", "Enter a valid site URL (e.g. https://my-ai.company.com).");
+    return;
+  }
+  try {
+    const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
+    if (!granted) {
+      setStatus("err", "denied", `Permission denied for ${origin}.`);
+      return;
+    }
+  } catch {
+    setStatus("err", "error", "Could not request permission for that site.");
+    return;
+  }
+  if (!state.customSites.includes(origin)) {
+    await persist({ customSites: [...state.customSites, origin] });
+  }
+  customSiteInput.value = "";
+  renderCustomSites();
+  setStatus("ok", "added", `Enabled ContextOS on ${origin} (refresh open tab).`);
+});
+
 transportEl.addEventListener("change", syncTransportFields);
 
 document.getElementById("deactivate-btn").addEventListener("click", async () => {
@@ -204,11 +294,31 @@ document.getElementById("deactivate-btn").addEventListener("click", async () => 
 });
 
 document.getElementById("add-btn").addEventListener("click", async () => {
-  const transport = transportEl.value === "http" ? "http" : "native";
+  const transport = transportEl.value;
   const id = makeId();
   let entry;
 
-  if (transport === "native") {
+  if (transport === "github") {
+    const repoUrl = ghRepoUrlEl.value.trim();
+    if (!repoUrl) {
+      setStatus("err", "error", "Enter a GitHub repo URL (e.g. https://github.com/owner/repo).");
+      return;
+    }
+    const cleanName = repoUrl.replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+    entry = {
+      id,
+      name: (nameEl.value || cleanName.split("/").pop() || cleanName).trim(),
+      transport: "github",
+      repoUrl,
+      branch: ghBranchEl.value.trim(),
+      pat: ghPatEl.value.trim(),
+      directCommit: Boolean(ghDirectEl.checked)
+    };
+    ghRepoUrlEl.value = "";
+    ghBranchEl.value = "";
+    ghPatEl.value = "";
+    ghDirectEl.checked = false;
+  } else if (transport === "native") {
     const repoPath = repoPathEl.value.trim();
     if (!repoPath) {
       setStatus("err", "error", "Enter the full path to your project folder (containing .cos).");
@@ -247,11 +357,15 @@ modeEl.addEventListener("change", async () => {
 });
 
 (async () => {
-  const saved = await chrome.storage.local.get(["gatewayUrl", "token", "budget", "mode", "projects", "activeProjectId"]);
+  verEl.textContent = `v${chrome.runtime.getManifest().version}`;
+  const saved = await chrome.storage.local.get([
+    "gatewayUrl", "token", "budget", "mode", "projects", "activeProjectId", "customSites"
+  ]);
   state = {
     ...DEFAULTS,
     ...saved,
-    projects: Array.isArray(saved.projects) ? saved.projects : []
+    projects: Array.isArray(saved.projects) ? saved.projects : [],
+    customSites: Array.isArray(saved.customSites) ? saved.customSites : []
   };
   if (state.projects.length === 0 && saved.token) {
     const migrated = {
@@ -268,6 +382,7 @@ modeEl.addEventListener("change", async () => {
   modeEl.value = state.mode;
   syncTransportFields();
   renderProjects();
+  renderCustomSites();
   await verifyActive();
   checkExtensionUpdate();
 })();

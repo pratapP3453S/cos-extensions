@@ -18,9 +18,19 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Validate manifest and JavaScript
+      - name: Stamp tag version and validate
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          node -e "JSON.parse(require('fs').readFileSync('cos-bridge/manifest.json','utf8'))"
+          node -e "
+            const fs = require('fs');
+            const p = 'cos-bridge/manifest.json';
+            const m = JSON.parse(fs.readFileSync(p, 'utf8'));
+            m.version = (process.env.TAG || '').replace(/^v/i, '').trim() || m.version;
+            fs.writeFileSync(p, JSON.stringify(m, null, 2) + '\n');
+            console.log('Stamped manifest version:', m.version);
+          "
           node --check cos-bridge/background.js
           node --check cos-bridge/content.js
           node --check cos-bridge/popup.js

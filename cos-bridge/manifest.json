@@ -1,23 +1,34 @@
 {
   "manifest_version": 3,
   "name": "ContextOS Bridge",
-  "version": "0.1.12",
+  "version": "0.2.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvM8qZ/UrA2lXhVoBdV+KOFki2gWfYIAZvL8W1VZex92MsDLVbDLoIkAiCMYZMg7RHJs/cRnxkRatpYtv88fJvfWZsK4n3wkLK17Dl3Ammmng3RUtIR243FJH1LqgFAZcbZk5hSD7kr3Z7SMWyb5Biy+q32jCgIhZGePclNzTiDzpvAphExloR2tN1eM95vAvyBnsm6DWu1ye6PcWyMt0NRMxPQPNGzQvtJr2BDmGA2FOeJGtGDrnyzXkOwDjOLSy1IdGtXHP39CqXJCcp2oN6cX77iOz7WS1Y42S/lRSXy6g/fJXA7Pv19dLDzmda3CpyLWcJEo3WWdTAfTCmxQLuQIDAQAB",
-  "description": "Inject relevant local ContextOS (.cos) project context into ChatGPT, Gemini, and Claude Web with one click.",
+  "description": "Connect local or remote GitHub (.cos) project context to ChatGPT, Claude, Gemini, DeepSeek, Perplexity, Grok, Copilot, Qwen, Poe, or custom AI sites — and apply diffs as GitHub PRs.",
   "icons": {
     "16": "icon.png",
     "48": "icon.png",
     "128": "icon.png"
   },
-  "permissions": ["storage", "nativeMessaging"],
+  "permissions": ["storage", "nativeMessaging", "scripting", "tabs"],
   "host_permissions": [
     "http://127.0.0.1/*",
     "http://localhost/*",
-    "https://api.github.com/repos/pratapP3453S/cos-extensions/*",
+    "https://api.github.com/*",
+    "https://raw.githubusercontent.com/*",
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
     "https://gemini.google.com/*",
-    "https://claude.ai/*"
+    "https://claude.ai/*",
+    "https://chat.deepseek.com/*",
+    "https://www.perplexity.ai/*",
+    "https://grok.com/*",
+    "https://copilot.microsoft.com/*",
+    "https://chat.qwen.ai/*",
+    "https://poe.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -37,7 +48,13 @@
         "https://chatgpt.com/*",
         "https://chat.openai.com/*",
         "https://gemini.google.com/*",
-        "https://claude.ai/*"
+        "https://claude.ai/*",
+        "https://chat.deepseek.com/*",
+        "https://www.perplexity.ai/*",
+        "https://grok.com/*",
+        "https://copilot.microsoft.com/*",
+        "https://chat.qwen.ai/*",
+        "https://poe.com/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
@@ -47,10 +64,8 @@
     {
       "resources": ["icon.png"],
       "matches": [
-        "https://chatgpt.com/*",
-        "https://chat.openai.com/*",
-        "https://gemini.google.com/*",
-        "https://claude.ai/*"
+        "https://*/*",
+        "http://*/*"
       ]
     }
   ]

@@ -226,6 +226,76 @@
     }, 3600);
   }
 
+  const HISTORY_KEY_PREFIX = "cos_bridge_hist:";
+  const FILLER_WORDS = new Set([
+    "the","and","for","how","does","what","why","with","this","that","from","into",
+    "are","was","can","you","please","make","add","fix","use","using","about","to",
+    "of","in","on","is","it","or","be","do","we","me","my","should","when","where",
+    "which","all","explain","shortly","very","just","check","tell","show","give",
+    "list","work","works","working","like","want","need","also","then","there","here",
+    "some","more","actually","basically","help","know","did","done","get","got",
+    "still","but","now","really","maybe","thing","things","way","part","case","used",
+    "have","has","had","been","will","would","could","only","so","if","as","at","by",
+    "not","no","its"
+  ]);
+
+  function extractKeywords(text) {
+    const out = [];
+    const seen = new Set();
+    for (const raw of String(text || "").toLowerCase().split(/[^a-z0-9_./]+/)) {
+      const tok = raw.replace(/^[./]+|[./]+$/g, "");
+      if (tok.length < 2 || FILLER_WORDS.has(tok) || seen.has(tok)) continue;
+      seen.add(tok);
+      out.push(tok);
+    }
+    return out;
+  }
+
+  function historyKey() {
+    return `${HISTORY_KEY_PREFIX}${location.pathname || "/"}`;
+  }
+
+  function readPromptHistory() {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(historyKey()) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function savePromptHistory(prompt) {
+    try {
+      const hist = readPromptHistory().filter((p) => p !== prompt);
+      hist.push(prompt);
+      sessionStorage.setItem(historyKey(), JSON.stringify(hist.slice(-3)));
+    } catch {
+      // sessionStorage unavailable
+    }
+  }
+
+  function buildSearchQuery(currentPrompt) {
+    const curKws = extractKeywords(currentPrompt);
+    const first = (String(currentPrompt || "").toLowerCase().trim().split(/\s+/)[0] || "").replace(/^[^\w]+|[^\w]+$/g, "");
+    const leadFollowUp = ["but","and","so","then","also","it","this","that","they","those","why","how","what","where","which"].includes(first);
+    if (!(curKws.length <= 2 || (leadFollowUp && curKws.length <= 4))) {
+      return currentPrompt;
+    }
+    const hist = readPromptHistory();
+    const seen = new Set(curKws);
+    const carry = [];
+    for (let i = hist.length - 1; i >= 0 && carry.length < 4; i--) {
+      for (const kw of extractKeywords(hist[i])) {
+        if (seen.has(kw)) continue;
+        seen.add(kw);
+        carry.push(kw);
+        if (carry.length >= 4) break;
+      }
+      if (carry.length > 0) break;
+    }
+    return carry.length > 0 ? `${carry.join(" ")} ${currentPrompt}` : currentPrompt;
+  }
+
   let busy = false;
   async function injectContext() {
     if (busy) return;
@@ -239,26 +309,30 @@
       showToast("Type your task or question first, then click the ContextOS logo.", true);
       return;
     }
+    const searchQuery = buildSearchQuery(rawPrompt);
 
     busy = true;
     fab.disabled = true;
     setLoadingUI();
     try {
       const settings = await chrome.storage.local.get({ budget: 4000, mode: "map" });
+      const sessionId = `web:${location.hostname}:${location.pathname || "/"}`;
       const res = await chrome.runtime.sendMessage({
         type: "cos_fetch",
         path: "/v1/context",
         method: "POST",
         body: {
-          query: rawPrompt,
+          query: searchQuery,
           budget: Number(settings.budget) || 4000,
-          include_code: settings.mode === "code"
+          include_code: settings.mode === "code",
+          session_id: sessionId
         }
       });
       if (!res || !res.ok) {
         showToast((res && res.error) || "Failed to fetch ContextOS context.", true);
         return;
       }
+      savePromptHistory(rawPrompt);
       const d = res.data || {};
       const block = `${MARKER_START}\n${(d.prompt || "").trim()}\n${MARKER_END}`;
       writeText(composer, `${block}\n\n${rawPrompt}`);

@@ -184,7 +184,11 @@ async function verifyActive() {
     setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} wiki · ${d.adrs} ADRs`);
     return;
   }
-  setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} files · ${d.symbols} symbols`);
+  const saved = Number(d.weekly_tokens_saved || 0);
+  const savedTxt = saved > 0
+    ? ` · ~${saved >= 1000 ? `${Math.round(saved / 1000)}k` : saved} saved (7d)`
+    : "";
+  setStatus("ok", tag, `${active.name} (${d.branch}) · ${d.files} files · ${d.symbols} symbols${savedTxt}`);
 }
 
 function renderProjects() {

@@ -50,10 +50,10 @@ body.full-page .shell {
 }
 
 .shell {
-  padding: 12px;
+  padding: 10px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* Header */
@@ -615,15 +615,15 @@ kbd {
 
 /* Footer */
 .footer {
-  padding: 0 2px;
+  padding: 2px 2px 0;
 }
 
 .msg {
-  min-height: 15px;
+  min-height: 16px;
   margin: 0;
   font-size: 11px;
   color: #b7ebd1;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .msg.err {
